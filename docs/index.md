@@ -6,11 +6,6 @@ icon: lucide/hammer
 
 Chariot is a meta-build system written in Rust, used for building/bootstrapping operating systems.
 
-!!! warning
-
-    Chariot is currently undergoing major changes and is preparing for version 3.
-    Chariot and the documentation may not be complete, stable or working at this moment.
-
 ## Why Chariot
 
 Building a distribution means building hundreds of small, interdependent things: host tools that run
@@ -42,14 +37,14 @@ isolated containers, and caches every step by content hash so that nothing is ev
 Every build related command needs `--arch` (or `CHARIOT_ARCH`) to know what target architecture to
 build for. Use `chariot --help` for all commands and flags.
 
-| Command                                                       | What it does                                                  |
-| ------------------------------------------------------------- | ------------------------------------------------------------- |
-| `chariot build --arch <arch> [--tool] <packages>...`          | Build the given packages                                      |
-| `chariot install --arch <arch> [--tool] <packages>... <dest>` | Build the given packages and install them into `<dest>`       |
-| `chariot lookup --arch <arch> [--tool] <name>`                | Print the store path of an already built package, or exit `1` |
-| `chariot exec --arch <arch> [options] <script>`               | Run a command inside a build environment                      |
-| `chariot lsp --arch <arch> clangd <package>`                  | Run a language server inside a package's build environment    |
-| `chariot logs --arch <arch> [<name> [<step>]]`                | List recent runs, or print the logs of one                    |
+| Command                                                       | What it does                                                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------- |
+| `chariot build --arch <arch> [--tool] <packages>...`          | Build the given packages                                       |
+| `chariot install --arch <arch> [--tool] <packages>... <dest>` | Build the given packages and install them into `<dest>`        |
+| `chariot lookup --arch <arch> [--tool] <name>`                | Print the store path of an already built package, or exit `1`  |
+| `chariot exec --arch <arch> [options] <script>`               | Run a command inside a build environment                       |
+| `chariot lsp --arch <arch> clangd <package>`                  | Run a language server inside a package's build environment     |
+| `chariot logs --arch <arch> [<name> [<step>]]`                | List recent runs, or print the logs of one                     |
 | `chariot gc` / `chariot purge`                                | Reclaim disk space, see [Caching](caching.md#reclaiming-space) |
 
 ## Quick Start Guide
