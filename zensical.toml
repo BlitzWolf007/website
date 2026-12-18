@@ -24,6 +24,7 @@ nav = [
 language = "en"
 features = [
   "header.autohide",
+  "announce.dismiss",
   "content.code.annotate",
   "content.code.copy",
   "content.code.select",
@@ -34,6 +35,8 @@ features = [
   "navigation.indexes",
   "navigation.instant",
   "navigation.instant.prefetch",
+  "navigation.path",
+  "navigation.tracking",
   "search.highlight",
   "toc.follow",
   "toc.integrate",
