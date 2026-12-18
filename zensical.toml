@@ -4,6 +4,9 @@ site_name = "Chariot"
 site_description = "Documentation and Website for the chariot meta build system"
 
 repo_url = "https://github.com/chariot-build"
+repo_name = "chariot-build/chariot"
+
+copyright = "Copyright &copy; 2026 The Fabricate Project"
 
 nav = [
   { "Introduction" = "index.md" },
