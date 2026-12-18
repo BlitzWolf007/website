@@ -70,14 +70,17 @@ local coreutils = Package {
 | ---------------------- | --------------------------------- | -------- | -------------------------------------------------------------------------------------- |
 | `name`                 | string                            | yes      | Package name. Must not contain whitespace.                                             |
 | `version`              | string                            | yes      | Upstream version. Must not contain whitespace, `-` or `_`.                             |
-| `revision`             | number                            | yes      | Packaging revision, starting at `1`. See below.                                        |
+| `revision`             | number                            | no       | Packaging revision, defaults to `1`. See below.                                        |
 | `source`               | source reference                  | no       | The source to build, available to scripts as `SOURCE_DIR`.                             |
 | `dependencies`         | array                             | no       | Everything needed at build time. See [Dependencies](#dependencies).                    |
 | `runtime_dependencies` | array of package references       | no       | Packages required to run this one. See [Runtime dependencies](#runtime-dependencies).  |
 | `env`                  | map of string to string or number | no       | Extra environment variables for all of this package's scripts.                         |
-| `configure`            | string                            | no       | First [script](scripts.md).                                                            |
-| `build`                | string                            | no       | Second [script](scripts.md).                                                           |
-| `install`              | string                            | yes      | Final [script](scripts.md). Everything it writes to `INSTALL_DIR` becomes the package. |
+| `configure`            | script                            | no       | First [script](scripts.md).                                                            |
+| `build`                | script                            | no       | Second [script](scripts.md).                                                           |
+| `install`              | script                            | yes      | Final [script](scripts.md). Everything it writes to `INSTALL_DIR` becomes the package. |
+
+A script is a string, or a table that also sets options such as network access. See
+[Scripts](scripts.md).
 
 Chariot does not use `revision` for anything itself. Rebuilds are decided by content hashing, so a
 revision bump is not how you force one. It exists because it ends up in the produced package's
@@ -116,7 +119,7 @@ dependencies = {
 Native packages come from the [rootfs](rootfs.md) distribution and are the one dependency kind
 Chariot does not build. Declaring them per package, rather than installing them into the rootfs
 once, means each build only sees the native tooling it actually asked for. Packages that every
-build needs belong in `global_native_packages` instead.
+build needs belong in `global_environment.native_packages` instead.
 
 ### Runtime dependencies
 
@@ -140,16 +143,21 @@ runtime_dependencies = { mlibc },
 
 Building a package happens in five stages:
 
-1. **Native package set.** The project's `global_native_packages` plus this package's native
-   dependencies are assembled into the environment.
+1. **Native package set.** The project's `global_environment.native_packages` plus this package's
+   native dependencies are assembled into the environment.
 2. **Dependencies.** Host tools and target packages are built if needed, then installed: tools so
-   they can run, packages into a fresh sysroot. Sources are made available read-only.
+   they can run, packages into a sysroot. Sources are made available read-only. Installed tools and
+   sysroots can be kept between builds as [dependency sets](caching.md#dependency-sets).
 3. **Build directory.** A directory for the build is prepared and exposed as `BUILD_DIR`. It starts
    empty unless [build directory caching](caching.md#build-directories) is enabled for the package.
-4. **Scripts.** `configure`, `build` and `install` run in that order, each starting in `BUILD_DIR`.
-   A non-zero exit stops the build and prints the captured log.
-5. **Packaging.** Everything the `install` script wrote to `INSTALL_DIR` is packaged, with the name,
-   version, revision, architecture and runtime dependencies attached as metadata.
+4. **Scripts.** `configure`, `build` and `install` run in that order, each starting in `BUILD_DIR`,
+   without network access unless the script asks for it. A non-zero exit stops the build and prints
+   the end of the captured log. The full log stays available through
+   [`chariot logs`](scripts.md#debugging-a-script).
+5. **Packaging.** Modification times in `INSTALL_DIR` are
+   [clamped](scripts.md#reproducible-output), then everything the `install` script wrote there is
+   packaged, with the name, version, revision, architecture and runtime dependencies attached as
+   metadata.
 
 Stages 1 to 4 are keyed on the package's content hash and stage 5 on its metadata hash, so changing
 only `version` or `revision` repackages without rebuilding. See [Caching](caching.md).

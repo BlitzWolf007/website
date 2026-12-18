@@ -35,7 +35,7 @@ isolated containers, and caches every step by content hash so that nothing is ev
 | [Script](scripts.md)                             | The `prepare`, `configure`, `build` and `install` snippets that do the actual work inside the container.                   |
 | [Rootfs](rootfs.md)                              | The base filesystem every build runs in, described by a hash pinned manifest and managed by Chariot.                       |
 | [Store and ledger](caching.md)                   | Where build results live and how Chariot knows a result is still valid.                                                    |
-| [Profile](configuration.md#options-and-profiles) | One permutation of target architecture and user defined options.                                                           |
+| [Profile](configuration.md#options-and-profiles) | One combination of target architecture and user defined options.                                                           |
 
 ## CLI Quick Reference
 
@@ -49,6 +49,8 @@ build for. Use `chariot --help` for all commands and flags.
 | `chariot lookup --arch <arch> [--tool] <name>`                | Print the store path of an already built package, or exit `1` |
 | `chariot exec --arch <arch> [options] <script>`               | Run a command inside a build environment                      |
 | `chariot lsp --arch <arch> clangd <package>`                  | Run a language server inside a package's build environment    |
+| `chariot logs --arch <arch> [<name> [<step>]]`                | List recent runs, or print the logs of one                    |
+| `chariot gc` / `chariot purge`                                | Reclaim disk space, see [Caching](caching.md#reclaiming-space) |
 
 ## Quick Start Guide
 
@@ -57,19 +59,21 @@ with two files in it.
 
 ### 1. Declare the rootfs
 
-`chariot_config.toml` is the entry point of a Chariot project. Its directory is the _project root_
-that all relative paths are resolved against. The only required section is the rootfs that builds
+`chariot_project.toml` is the entry point of a Chariot project. Its directory is the _project root_
+that all relative paths are resolved against. The main thing it declares is the rootfs that builds
 run in:
 
-```toml title="chariot_config.toml"
+```toml title="chariot_project.toml"
+[global_environment]
+
 [rootfs]
 version = "debian/20260901T000000Z"
 hash = "7a9147a2fce8ac2bae29fcde0b822ce613ffc73b66acf080c70301f386afee81"
 ```
 
 The `version` names a manifest and the `hash` pins it, so the base filesystem your builds run in is
-always exactly the one you expect. All other keys are optional and documented in
-[Configuration](configuration.md).
+always exactly the one you expect. `[global_environment]` must be present but can stay empty. Its
+keys, like every other key, are optional and documented in [Configuration](configuration.md).
 
 ### 2. Declare something to build
 

@@ -16,7 +16,7 @@ package provides which binary.
 
 Your project pins one manifest by version and hash:
 
-```toml title="chariot_config.toml"
+```toml title="chariot_project.toml"
 [rootfs]
 version = "debian/20260901T000000Z"
 hash = "7a9147a2fce8ac2bae29fcde0b822ce613ffc73b66acf080c70301f386afee81"
@@ -63,7 +63,8 @@ If the rootfs on disk does not match what the config asks for, Chariot refuses t
 ## Native package sets
 
 Native packages are the packages that come from the rootfs distribution itself, referenced as plain
-strings in a [package's dependencies](packages.md#dependencies) or in `global_native_packages`.
+strings in a [package's dependencies](packages.md#dependencies) or in
+`global_environment.native_packages`.
 Chariot does not build them; it downloads and installs them using the commands the manifest
 provides.
 
@@ -80,14 +81,16 @@ $ chariot rootfs pkgset list
 ```
 
 ```text
-id     state        base   depth  size         packages
-------------------------------------------------------------
-1      deduped             0      412.3MiB     build-essential
-2      cached       1      1      18.7MiB      texinfo, help2man
+id             state        base           depth  size         packages
+----------------------------------------------------------------------------
+3f9c2a71e0b4   deduped                     0      412.3MiB     build-essential
+a81d5c04f2e9   cached       3f9c2a71e0b4   1      18.7MiB      texinfo, help2man
 ```
 
-`state` is `cached` for a freshly created set and `deduped` once its files have been hardlinked
-against the others. `base` and `depth` show the stacking.
+A set is identified by a hash of its base and its packages, shown abbreviated, so asking for the
+same packages on the same base always finds the same set. `state` is `cached` for a freshly created
+set and `deduped` once its files have been hardlinked against the others. `base` and `depth` show
+the stacking.
 
 To warm a set up front, for example in a CI image:
 
@@ -95,10 +98,12 @@ To warm a set up front, for example in a CI image:
 $ chariot rootfs pkgset cache build-essential texinfo
 ```
 
-To drop every set that is not currently in use:
+Package sets are never collected automatically, because a rootfs can be shared by several caches; see
+[Reclaiming space](caching.md#reclaiming-space). To drop every set that is not currently in use,
+along with the package manager's download cache:
 
 ```console
-$ chariot rootfs purge
+$ chariot purge --pkgsets --package-cache
 ```
 
 Sets are rebuilt on demand, so purging costs download time, not correctness.
@@ -109,7 +114,7 @@ Writing a manifest is an advanced task, usually only needed to support a distrib
 not publish manifests for. A manifest looks like this:
 
 ```toml
-manifest_version = 6
+manifest_version = 7
 
 directories = ["/run", "/tmp", "/proc", "/dev/pts", "/dev/shm", "/chariot"]
 files = ["/etc/resolv.conf", "/dev/null", "/dev/zero"]
@@ -124,15 +129,15 @@ subdir = "rootfs"
 setup = "apt-get update && apt-get install -y @ROOT_PACKAGES@"
 pkg_download = "cd /var/cache/chariot && apt-get download @PACKAGE@"
 pkg_install = "dpkg --install /var/cache/chariot/@PACKAGE@*.deb"
+pkg_cache_purge = "rm -f /var/cache/chariot/*.deb"
 
 [packages]
-root = ["bash", "python3", "xbps"]
+root = ["bash", "xbps"]
 
 [packages.binary_map]
 wget = "wget"
 sha256sum = "coreutils"
 bsdtar = "libarchive-tools"
-unzip = "unzip"
 git = "git"
 patch = "patch"
 clangd = "clangd"
@@ -147,6 +152,7 @@ clangd = "clangd"
 | `commands.setup`        | Shell command run once as root inside the fresh rootfs. `@ROOT_PACKAGES@` is replaced with `packages.root`, space separated.                                                                            |
 | `commands.pkg_download` | Shell command that downloads one native package. `@PACKAGE@` is replaced with its name. Runs as root in the rootfs, so downloads can be kept there.                                                     |
 | `commands.pkg_install`  | Shell command that installs one downloaded native package. `@PACKAGE@` is replaced with its name. Runs as root with the new package set as the writable layer, so everything it writes becomes the set. |
+| `commands.pkg_cache_purge` | Shell command that empties the package manager's download cache, such as `apt-get clean`. Runs as root in the rootfs during `chariot gc` and `chariot purge`. |
 | `packages.root`         | The base packages installed into the rootfs during setup. Available to every build.                                                                                                                     |
 | `packages.binary_map`   | Map from binary name to the package that provides it. See below.                                                                                                                                        |
 
@@ -169,8 +175,7 @@ with `This rootfs manifest is missing a required package mapping for the ... bin
 | ----------- | ----------------------------- |
 | `wget`      | Downloading archives          |
 | `sha256sum` | Verifying archive checksums   |
-| `bsdtar`    | Extracting tar archives       |
-| `unzip`     | Extracting zip archives       |
+| `bsdtar`    | Extracting tar and zip archives |
 | `git`       | Fetching git sources          |
 | `patch`     | Applying patches              |
 | `clangd`    | Only for `chariot lsp clangd` |
@@ -182,7 +187,7 @@ runtime and packaging rely on them.
 
 It must contain:
 
-- `bash`, `python3` and `xbps`
+- `bash` and `xbps`
 - A `root` user with uid and gid `0`, and a `chariot` user with uid and gid `1000`
 
 It must contain these paths, which the container runtime mounts over or into:

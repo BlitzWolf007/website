@@ -17,6 +17,8 @@ Everything lives in one directory, `.chariot-cache` by default, overridable with
 .chariot-cache/
 ├── store/        # build results, one directory per hash
 ├── builddirs/    # per package build directories
+├── depsets/      # cached dependency sets, if enabled
+├── logs/         # logs of every run, read with `chariot logs`
 ├── workdirs/     # scratch space for in-flight work
 ├── ledger.db     # input hash -> effective hash mapping
 ├── state.db      # known profiles and the hashes they reference
@@ -67,14 +69,14 @@ recompiling.
 | A package's `env`, native dependencies or dependency set                  | That package rebuilds                                                          |
 | A source URL, checksum, revision, patch content, or local directory       | That source is re-fetched, dependants rebuild                                  |
 | `version`, `revision` or `runtime_dependencies`                           | The package is repackaged, not rebuilt                                         |
-| `target_prefix`, `global_environment_variables`, `global_native_packages` | Everything rebuilds                                                            |
+| Anything in `[global_environment]`                                        | Everything rebuilds                                                            |
 | `--arch` or `-o` options                                                  | A different [profile](configuration.md#options-and-profiles), built separately |
 | The rootfs manifest hash                                                  | Everything rebuilds                                                            |
 | A new Chariot release that bumps the config format version                | Everything rebuilds                                                            |
 
 ## Profiles and reachability
 
-A profile is one permutation of architecture and options. Chariot records every profile it has
+A profile is one combination of architecture and options. Chariot records every profile it has
 built, along with the hashes that profile's config refers to, in `state.db`. That record is what
 makes garbage collection possible: without it, Chariot would have no way to know whether a store
 entry belongs to a configuration you still care about.
@@ -84,23 +86,76 @@ This is also why a new profile asks for confirmation. See
 
 ## Reclaiming space
 
+Chariot accumulates data in two places, and garbage collects both through the same rules:
+
+| Category        | Lives in | Collected by `gc` when                                                                     |
+| --------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `profiles`      | cache    | Unused for longer than `max_age_days`. Never, by default.                                  |
+| `store`         | cache    | No remaining profile refers to it. Includes the ledger.                                    |
+| `build_dirs`    | cache    | No remaining profile declares the package.                                                 |
+| `logs`          | cache    | Not among the newest `keep` runs of a package, or older than `max_age_days`.               |
+| `depsets`       | cache    | No remaining profile refers to it. Always collected, not configurable.                     |
+| `pkgsets`       | rootfs   | Only leftovers of interrupted installs. Use `purge` to drop the rest.                      |
+| `package_cache` | rootfs   | Every `chariot gc`, but never by the automatic run. The package manager's download cache, emptied with `commands.pkg_cache_purge`. |
+
+Package sets are not collected by reachability, because one rootfs can be shared by several caches
+and no single cache knows every set that is still needed.
+
 ```console
-$ chariot cache gc        # drop everything no known profile refers to
-$ chariot cache purge     # drop everything
+$ chariot gc                          # collect according to the gc config
+$ chariot purge                       # delete everything in both the cache and the rootfs
+$ chariot purge --logs --depsets      # delete only the given categories
 $ chariot cache list-ledger
 ```
 
-`gc` re-evaluates the config for every known profile, collects the hashes still reachable, and
-removes the rest from the store and ledger. `purge` empties both unconditionally; the next build
-starts from scratch but does not need to re-download the rootfs.
+`gc` re-evaluates the config for every remaining profile, so that the set of referenced results is
+current, then collects. `purge` ignores the gc config and deletes everything in the categories you
+name, or in all of them when you name none. Neither command needs to re-download the rootfs.
 
-After every `build` and `install`, Chariot also prunes automatically, which keeps the store from
-accumulating results for packages you have deleted from the config. Set `disable_pruning = true` in
-[`.chariot.toml`](configuration.md#chariottoml) if you are switching between branches a lot and
-would rather keep the old results around.
+After every `build` and `install`, Chariot runs the same collection automatically, which keeps the
+store from accumulating results for packages you have deleted from the config. The automatic run
+leaves the package cache alone, so native packages are not downloaded again on every build.
 
-Entries currently in use are locked and are never removed, so pruning is safe to run while another
-Chariot process is building.
+Anything currently in use is locked and never removed, so collecting is safe while another Chariot
+process is building.
+
+### Tuning garbage collection
+
+The `[gc]` table in [`.chariot.toml`](configuration.md#chariottoml) holds a common policy that every
+category inherits, and a table per category that overrides it:
+
+```toml title=".chariot.toml"
+[gc]
+auto = true             # collect after every build and install
+enabled = true          # applies to every category unless overridden
+max_age_days = 30       # applies to profiles and logs unless overridden
+
+[gc.profiles]
+max_age_days = 90
+
+[gc.logs]
+keep = 3
+
+[gc.package_cache]
+enabled = false
+```
+
+| Key            | Type                 | Default                          | Description                                                                 |
+| -------------- | -------------------- | -------------------------------- | --------------------------------------------------------------------------- |
+| `auto`         | bool                 | `true`                           | Collect after every `build` and `install`. `chariot gc` runs regardless.    |
+| `enabled`      | bool                 | `true`                           | Whether a category is collected at all.                                     |
+| `max_age_days` | integer or `"never"` | `"never"`                        | Collect profiles and logs once they are this many days old or unused.       |
+| `logs.keep`    | integer              | `1` if no `max_age_days` applies | How many runs to keep per package.                                          |
+
+`enabled` can be set on `[gc]` and on each of `[gc.profiles]`, `[gc.store]`, `[gc.build_dirs]`,
+`[gc.logs]` and `[gc.package_cache]`. `max_age_days` can be set on `[gc]`, `[gc.profiles]` and
+`[gc.logs]`. A category's own value wins over the common one.
+
+!!! note
+
+    Forgetting a profile is what lets its results be collected. If you switch between option
+    combinations a lot, give `[gc.profiles]` a `max_age_days` so that combinations you stopped
+    using eventually stop holding on to their results.
 
 ## Build directories
 
@@ -125,6 +180,26 @@ guaranteed to be reproducible.
 
 A kept build directory is also what `chariot exec -b <dest>=<package>` mounts, which makes it
 useful for inspecting a failed build.
+
+## Dependency sets
+
+Before a package builds, the host tools and target packages it depends on are installed: tools into
+an overlay so they can run, target packages into the sysroot. By default that installation is redone
+for every build. In a large project, where many packages share the same dependencies, this adds up.
+
+Opt into keeping them:
+
+```toml title=".chariot.toml"
+[depsets]
+enable_cache = true
+```
+
+Each installed set of dependencies is then stored in `depsets/` and reused by every later build that
+needs exactly the same packages at the same versions. Files shared between sets are hardlinked,
+which `enable_dedup = false` turns off.
+
+Dependency sets are garbage collected like the store: a set goes away once no remaining profile
+needs it. `chariot purge --depsets` removes all of them.
 
 ## Disk layout
 

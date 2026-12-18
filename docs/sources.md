@@ -29,7 +29,7 @@ local coreutils_source = Source {
 | `name`         | string                  | yes      | Unique name. Also the name it appears under in `SOURCES_DIR`.                                          |
 | `base`         | source base             | yes      | Where to get the code: `Archive`, `Git` or `Local`.                                                    |
 | `patches`      | array of strings, paths | no       | Patch files, relative to the project root, applied in order.                                           |
-| `prepare`      | string                  | no       | A [script](scripts.md) run once on the fetched tree, for example to run `autoreconf`.                  |
+| `prepare`      | script                  | no       | A [script](scripts.md) run once on the fetched tree, for example to run `autoreconf`.                  |
 | `dependencies` | array                   | no       | Dependencies available to the `prepare` script. Same forms as a [package's](packages.md#dependencies). |
 | `env`          | map of string to string | no       | Environment variables for the `prepare` script.                                                        |
 
@@ -116,7 +116,9 @@ Source {
 ```
 
 The script starts in the source tree with `SOURCE_DIR` pointing at it, and unlike during a package
-build, the tree is writable for this step. See [Scripts](scripts.md) for the full environment.
+build, the tree is writable for this step. `prepare` can also reach the network by default, which
+package steps cannot. Pass the script as `{ [[...]], network = false }` to turn that off. See
+[Scripts](scripts.md) for the full environment.
 
 ## Using a source
 
