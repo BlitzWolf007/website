@@ -10,7 +10,7 @@ Chariot is a meta-build system written in Rust, used for building/bootstrapping 
 
 Building a distribution means building hundreds of small, interdependent things: host tools that run
 on your machine, target packages that run on the system you are creating, and the sources both are
-built from. Chariot describes all of that in one [Lua](configuration.md) config, builds it in
+built from. Chariot describes all of that in one [Lua config](configuration.md), builds it in
 isolated containers, and caches every step by content hash so that nothing is ever built twice.
 
 - Zero runtime dependencies, shipped as a static binary
@@ -131,7 +131,11 @@ $ chariot install --arch x86_64 coreutils bash /mnt/rootfs
 
 ### Next steps
 
-- [Configuration](configuration.md) for the config files, options and profiles
-- [Sources](sources.md) and [Packages](packages.md) for the full Lua API
-- [Scripts](scripts.md) for what the build environment looks like
-- [Editor Setup](editor-setup.md) to get completion and type checking for `chariot.lua`
+<div class="grid cards" markdown>
+
+- :lucide-settings: [Configuration](configuration.md) for the config files, options and profiles
+- :lucide-package: [Sources](sources.md) and [Packages](packages.md) for the full Lua API
+- :lucide-terminal: [Scripts](scripts.md) for what the build environment looks like
+- :lucide-code: [Editor Setup](editor-setup.md) to get completion and type checking for `chariot.lua`
+
+</div>
