@@ -17,9 +17,7 @@ $ chariot support setup-lsp
 ```
 
 It writes the definitions to `~/.local/share/chariot/lsp-support` and a `.luarc.json` in the current
-directory that points LuaLS at them. The generated config also disables the Lua standard libraries
-Chariot does not expose, so a config that calls `os.getenv` is flagged in your editor as you type
-rather than only when you run a build.
+directory that points LuaLS at them.
 
 Use `--support-dir <path>` to put the definitions somewhere else, for example inside the project:
 
@@ -27,9 +25,9 @@ Use `--support-dir <path>` to put the definitions somewhere else, for example in
 $ chariot support setup-lsp --support-dir .chariot-lsp-support
 ```
 
-Neither the support directory nor `.luarc.json` should be committed: both are generated, and
-`.luarc.json` contains an absolute path specific to your machine. The support directory gitignores
-itself.
+!!! note
+
+    Neither the support directory nor `.luarc.json` should be tracked by VCS.
 
 !!! note
 
@@ -40,7 +38,7 @@ itself.
 
 Editing the _source_ of a package is harder than editing the config. The code is built inside a
 container, against a sysroot and a cross compiler that do not exist on your host, so a language
-server running on your machine has no idea how to parse it.
+server running on your machine may have no idea how to parse it.
 
 `chariot lsp` solves that by running the language server inside the package's own build environment:
 
@@ -64,15 +62,15 @@ In VS Code, set `clangd.path` to a wrapper script containing the same command.
 
 A few things to know:
 
-- The package must have been built at least once. The language server reads the compilation database
-  the build leaves behind in the build directory, so without a build there is nothing to read.
 - Running the command builds the package's dependencies first if they are not cached.
+- Sometimes the package must have been built at least once. Some language servers (clangd) reads the compilation database
+  the build leaves behind in the build directory, so without a build there is nothing to read.
 - The rootfs manifest must provide the server's binary.
 
 ### Mapping sources to your checkout
 
 Inside the container, a source lives wherever Chariot put it, but your editor has the file open at,
-say, `~/src/my-package`. Chariot translates paths for the language server automatically, including
+say, `~/src/my-package`. Chariot helps translates paths for the language server automatically, including
 for sources that are a stack of layers, but it cannot guess which local directory corresponds to
 which source. Tell it with `-m`:
 
@@ -81,10 +79,10 @@ $ chariot lsp --arch x86_64 -m ../my-package=my-package clangd my-package
 ```
 
 The argument is `<local path>=<source name>`. With a
-[source override](configuration.md#chariottoml) configured for the same directory, your edits are
-both what the language server sees and what the next build uses.
+[source override](developing-a-component.md#building-from-your-checkout) configured for the same
+directory, your edits are both what the language server sees and what the next build uses.
 
 ## Shell completions
 
-See [Installation](installation.md#shell-completions) for generating completions for bash, zsh,
+See [Installation](../installation.md#shell-completions) for generating completions for bash, zsh,
 fish, elvish and PowerShell.

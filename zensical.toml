@@ -3,7 +3,7 @@ site_url = "https://chariot-build.dev/"
 site_name = "Chariot"
 site_description = "Documentation and Website for the chariot meta build system"
 
-repo_url = "https://github.com/chariot-build"
+repo_url = "https://github.com/chariot-build/chariot"
 repo_name = "chariot-build/chariot"
 
 copyright = "Copyright &copy; 2026 The Fabricate Project"
@@ -11,13 +11,30 @@ copyright = "Copyright &copy; 2026 The Fabricate Project"
 nav = [
     { "Introduction" = "index.md" },
     { "Installation" = "installation.md" },
-    { "Configuration" = "configuration.md" },
-    { "Sources" = "sources.md" },
-    { "Packages" = "packages.md" },
-    { "Scripts" = "scripts.md" },
-    { "Caching" = "caching.md" },
-    { "Root Filesystem" = "rootfs.md" },
-    { "Editor Setup" = "editor-setup.md" },
+    { "Getting Started" = "getting-started.md" },
+    { "Guides" = [
+        "guides/index.md",
+        { "Writing Packages" = "guides/writing-packages.md" },
+        { "Structuring a Project" = "guides/structuring-a-project.md" },
+        { "Using Options" = "guides/using-options.md" },
+        { "Developing a Component" = "guides/developing-a-component.md" },
+        { "Debugging Builds" = "guides/debugging-builds.md" },
+        { "Editor Setup" = "guides/editor-setup.md" },
+        { "Managing Disk Space" = "guides/managing-disk-space.md" },
+        { "Using a Custom Rootfs" = "guides/custom-rootfs.md" },
+    ] },
+    { "Reference" = [
+        "reference/index.md",
+        { "Command Line" = "reference/cli.md" },
+        { "Project Config" = "reference/project-config.md" },
+        { "Local Config" = "reference/local-config.md" },
+        { "Lua Environment" = "reference/lua.md" },
+        { "Sources" = "reference/sources.md" },
+        { "Packages" = "reference/packages.md" },
+        { "Scripts" = "reference/scripts.md" },
+        { "Caching" = "reference/caching.md" },
+        { "Root Filesystem" = "reference/rootfs.md" },
+    ] },
 ]
 
 [project.theme]
