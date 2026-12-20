@@ -30,7 +30,7 @@ LC_ALL = "C"
 
 [rootfs]
 version = "debian/20260901T000000Z"
-hash = "7a9147a2fce8ac2bae29fcde0b822ce613ffc73b66acf080c70301f386afee81"
+hash = "2cd5f469fc7a782d7ec3e7a3ad650e40471dc6395199394eb3649b0118ec54c5"
 ```
 
 | Key                                        | Type                    | Default       | Description                                                                                               |
